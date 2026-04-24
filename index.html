@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BFHL Frontend</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; max-width: 900px; }
+    h1 { margin: 0 0 12px; }
+    label { display:block; margin: 12px 0 6px; font-weight: 600; }
+    input, textarea { width: 100%; padding: 10px; font-size: 14px; }
+    textarea { min-height: 120px; }
+    button { padding: 10px 16px; margin-top: 12px; cursor: pointer; }
+    .row { display:flex; gap: 10px; flex-wrap: wrap; }
+    .error { color: #b00020; margin-top: 12px; }
+    pre { background:#f6f6f6; padding:12px; overflow:auto; }
+    .hint { color:#555; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>BFHL Node Hierarchy</h1>
+  <div class="hint">Enter edges separated by commas or new lines (example: <b>A-&gt;B</b>).</div>
+
+  <label for="apiUrl">API URL</label>
+  <input id="apiUrl" value="http://localhost:3000/bfhl" />
+
+  <label for="edges">Edges</label>
+  <textarea id="edges" placeholder="A->B, A->C, B->D"></textarea>
+
+  <div class="row">
+    <button id="btn">Submit</button>
+    <button id="exampleBtn" type="button">Load Example</button>
+    <button id="clearBtn" type="button">Clear</button>
+  </div>
+
+  <div id="error" class="error"></div>
+
+  <h2>Response</h2>
+  <pre id="out">{}</pre>
+
+  <script>
+    const btn = document.getElementById("btn");
+    const exampleBtn = document.getElementById("exampleBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const apiUrlEl = document.getElementById("apiUrl");
+    const edgesEl = document.getElementById("edges");
+    const errorEl = document.getElementById("error");
+    const outEl = document.getElementById("out");
+
+    const EXAMPLE = [
+      "A->B","A->C","B->D","C->E","E->F",
+      "X->Y","Y->Z","Z->X",
+      "P->Q","Q->R",
+      "G->H","G->H","G->I",
+      "hello","1->2","A->"
+    ].join(", ");
+
+    function parseEdges(text) {
+      return text
+        .split(/[\n,]+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+    }
+
+    function setError(msg) {
+      errorEl.textContent = msg || "";
+    }
+
+    btn.addEventListener("click", async () => {
+      setError("");
+      outEl.textContent = "{}";
+
+      const url = apiUrlEl.value.trim();
+      const data = parseEdges(edgesEl.value);
+
+      if (!url) return setError("Please enter API URL.");
+      if (data.length === 0) return setError("Please enter at least one edge.");
+
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data })
+        });
+
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || ("HTTP " + res.status));
+
+        outEl.textContent = JSON.stringify(json, null, 2);
+      } catch (e) {
+        setError("Request failed: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit";
+      }
+    });
+
+    exampleBtn.addEventListener("click", () => {
+      edgesEl.value = EXAMPLE;
+      setError("");
+    });
+
+    clearBtn.addEventListener("click", () => {
+      edgesEl.value = "";
+      outEl.textContent = "{}";
+      setError("");
+    });
+  </script>
+</body>
+</html>
